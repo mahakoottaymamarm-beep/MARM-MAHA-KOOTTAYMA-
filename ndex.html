@@ -1,0 +1,166 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organization Fund Manager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+header{background:#173b59;color:white;padding:22px 16px;text-align:center}
+header h2{margin:0 0 7px}
+header p{margin:0;color:#d5e5f2}
+.container{padding:15px;max-width:850px;margin:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 7px #0001}
+.card small{color:#64748b}
+.card h2{margin:9px 0 0;color:#176044}
+.panel{background:white;padding:16px;border-radius:12px;margin-top:15px}
+input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;margin:8px 0}
+button{border:0;border-radius:8px;padding:11px 14px;background:#176044;color:white;font-size:14px}
+button.edit{background:#2563eb}
+button.paid{background:#15803d}
+button.pending{background:#dc2626}
+button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:10px 6px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#eaf1f6}
+.status{font-weight:bold}
+.green{color:#15803d}
+.red{color:#dc2626}
+.actions{display:flex;gap:5px;flex-wrap:wrap}
+.actions button{padding:8px;font-size:12px}
+footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h2>ORGANIZATION FUND MANAGER</h2>
+<p>Fund Collection Management</p>
+</header>
+
+<div class="container">
+<div class="cards">
+<div class="card"><small>Total Members</small><h2 id="total">100</h2></div>
+<div class="card"><small>Fund Target</small><h2>₹50,000</h2></div>
+<div class="card"><small>Amount Collected</small><h2 id="collected">₹0</h2></div>
+<div class="card"><small>Amount Pending</small><h2 id="pending">₹50,000</h2></div>
+<div class="card"><small>Paid Members</small><h2 id="paidCount">0</h2></div>
+<div class="card"><small>Pending Members</small><h2 id="pendingCount">100</h2></div>
+</div>
+
+<div class="panel">
+<h3>Member Search</h3>
+<input id="search" placeholder="Search member ID or name..." oninput="render()">
+</div>
+
+<div class="panel">
+<h3>Member Collection List</h3>
+<p>Contribution per member: <b>₹500</b></p>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr><th>ID</th><th>Member Name</th><th>Status</th><th>Action</th></tr>
+</thead>
+<tbody id="memberList"></tbody>
+</table>
+</div>
+</div>
+
+<div class="panel">
+<h3>Important</h3>
+<p>ഓരോ അംഗത്തിന്റെയും പേര് Edit ചെയ്ത് ചേർക്കുക. പണം ലഭിച്ചാൽ Mark Paid അമർത്തുക.</p>
+<button onclick="exportData()">Download Collection Report</button>
+</div>
+</div>
+<footer>ORGANIZATION FUND MANAGER</footer>
+
+<script>
+const KEY="organizationFundManagerV1";
+let members=JSON.parse(localStorage.getItem(KEY)||"null");
+
+if(!members){
+ members=Array.from({length:100},(_,i)=>({
+  id:1001+i,name:"",paid:false,date:""
+ }));
+ save();
+}
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(members));
+}
+
+function editName(id){
+ const m=members.find(x=>x.id===id);
+ const name=prompt("Enter member name:",m.name);
+ if(name!==null){
+  m.name=name.trim();
+  save();
+  render();
+ }
+}
+
+function togglePaid(id){
+ const m=members.find(x=>x.id===id);
+ if(!m.paid){
+  if(!confirm("Confirm receipt of ₹500 from this member?"))return;
+  m.paid=true;
+  m.date=new Date().toLocaleDateString("en-IN");
+ }else{
+  if(!confirm("Change this member to Pending?"))return;
+  m.paid=false;
+  m.date="";
+ }
+ save();
+ render();
+}
+
+function render(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const list=members.filter(m=>
+  String(m.id).includes(q)||m.name.toLowerCase().includes(q)
+ );
+ document.getElementById("memberList").innerHTML=list.map(m=>`
+ <tr>
+ <td>${m.id}</td>
+ <td>${escapeHTML(m.name||"Not entered")}</td>
+ <td class="status ${m.paid?"green":"red"}">${m.paid?"PAID":"PENDING"}</td>
+ <td><div class="actions">
+ <button class="edit" onclick="editName(${m.id})">Edit</button>
+ <button class="${m.paid?"pending":"paid"}" onclick="togglePaid(${m.id})">${m.paid?"Undo":"Mark Paid"}</button>
+ </div></td>
+ </tr>`).join("");
+
+ const paid=members.filter(m=>m.paid).length;
+ document.getElementById("total").textContent=members.length;
+ document.getElementById("collected").textContent="₹"+(paid*500).toLocaleString("en-IN");
+ document.getElementById("pending").textContent="₹"+((members.length-paid)*500).toLocaleString("en-IN");
+ document.getElementById("paidCount").textContent=paid;
+ document.getElementById("pendingCount").textContent=members.length-paid;
+}
+
+function escapeHTML(s){
+ return s.replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function exportData(){
+ let rows=[["ID","Member Name","Amount","Status","Payment Date"]];
+ members.forEach(m=>rows.push([
+  m.id,m.name, m.paid?500:0,m.paid?"PAID":"PENDING",m.date
+ ]));
+ let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ let blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="fund-collection-report.csv";
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+
+render();
+</script>
+</body>
+</html>
